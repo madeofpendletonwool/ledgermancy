@@ -266,7 +266,9 @@ function SyncSection({ data }: { data: SystemStatusData }) {
                     {item.status !== 'active' && (
                       <p className={`mt-1 text-sm ${style.text}`}>
                         {item.status === 'login_required'
-                          ? 'Needs reconnecting — the institution has invalidated the login.'
+                          ? item.error_code === 'NO_ACCOUNTS'
+                            ? 'Needs reconnecting — no accounts are shared with this connection any more.'
+                            : 'Needs reconnecting — the institution has invalidated the login.'
                           : `Connection is ${item.status}.`}
                         {item.error_code && (
                           <code className="ml-1 rounded bg-ink-950/60 px-1.5 py-0.5 font-mono text-xs">

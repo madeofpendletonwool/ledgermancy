@@ -18,9 +18,12 @@ import { describePlaidExit, logPlaidExit } from '../lib/plaidError'
 export function ReconnectAccount({
   itemId,
   institutionName,
+  errorCode,
 }: {
   itemId: string
   institutionName: string
+  /** Plaid's code for why the item broke; NO_ACCOUNTS gets its own wording. */
+  errorCode?: string | null
 }) {
   const qc = useQueryClient()
   const [linkToken, setLinkToken] = useState<string | null>(null)
@@ -85,7 +88,9 @@ export function ReconnectAccount({
       </button>
 
       <p className="max-w-sm text-xs text-mist-500">
-        {institutionName || 'This institution'} needs you to sign in again.
+        {errorCode === 'NO_ACCOUNTS'
+          ? `${institutionName || 'This institution'} is no longer sharing any accounts with Ledgermancy. Reconnect and select the accounts to share again.`
+          : `${institutionName || 'This institution'} needs you to sign in again.`}{' '}
         Reconnecting keeps your existing transaction history — unlinking and
         relinking would not.
       </p>

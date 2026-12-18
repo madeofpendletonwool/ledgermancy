@@ -114,8 +114,10 @@ function InstitutionCard({
   const unlink = useMutation({ mutationFn: () => api.deleteItem(item.id), onSuccess: refreshAll })
 
   const needsAttention = item.status !== 'active'
-  // Only a credential problem is fixable through Link. 'error' is a generic
-  // failure — reconnecting would not address it, so it stays a plain warning.
+  // Only a problem fixable through Link offers Reconnect. The backend records
+  // those (an invalidated login, or NO_ACCOUNTS — nothing shared any more) as
+  // login_required; 'error' is a generic failure that reconnecting would not
+  // address, so it stays a plain warning.
   const canReconnect =
     item.status === 'login_required' || item.status === 'revoked'
 
@@ -213,6 +215,7 @@ function InstitutionCard({
           <ReconnectAccount
             itemId={item.id}
             institutionName={item.institution_name}
+            errorCode={item.error_code}
           />
         </div>
       )}

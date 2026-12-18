@@ -210,9 +210,17 @@ func (c *Client) newLinkTokenRequest(userID, displayName string) *plaidapi.LinkT
 //     at original link time and cannot be widened by an update, so setting it is
 //     at best ignored and at worst an error. Preserving the window the Item
 //     already has is the entire point of reconnecting rather than relinking.
+//
+// Account selection is also enabled, so the user can re-share accounts. Without
+// it an Item failing with NO_ACCOUNTS can log in again but still has nothing
+// to share, and reconnecting would fix nothing. (Most US OAuth institutions
+// show account selection in update mode regardless; this covers the rest.)
 func (c *Client) newUpdateLinkTokenRequest(userID, displayName, accessToken string) *plaidapi.LinkTokenCreateRequest {
 	req := c.baseLinkTokenRequest(userID, displayName)
 	req.SetAccessToken(accessToken)
+	update := plaidapi.NewLinkTokenCreateRequestUpdate()
+	update.SetAccountSelectionEnabled(true)
+	req.SetUpdate(*update)
 	return req
 }
 
@@ -231,7 +239,7 @@ func (c *Client) CreateLinkToken(ctx context.Context, userID, displayName string
 // place rather than creating a new one.
 //
 // This is the recovery path out of login_required / revoked: the user
-// re-authenticates with their institution and the Item keeps its id, its
+// re-authenticates (or re-shares accounts) and the Item keeps its id, its
 // accounts, its transactions, and its history window. Relinking from scratch
 // would orphan all of it.
 func (c *Client) CreateUpdateLinkToken(ctx context.Context, userID, displayName, accessToken string) (string, error) {
