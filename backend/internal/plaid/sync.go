@@ -279,10 +279,11 @@ func (s *Syncer) RefreshItem(ctx context.Context, itemID uuid.UUID) error {
 		// Deliberately not recorded as a generic item error. recordItemError
 		// sets status to 'error', and the sweep only considers active items —
 		// so treating an expected, benign rejection like a rate limit as an
-		// item fault would stop the item syncing altogether. Re-authentication
-		// is the one case that genuinely needs recording, and the sync running
-		// straight after this would surface any real fault anyway.
-		if strings.Contains(err.Error(), "ITEM_LOGIN_REQUIRED") {
+		// item fault would stop the item syncing altogether. A fault only the
+		// user can fix through Link is the one case that genuinely needs
+		// recording, and the sync running straight after this would surface
+		// any real fault anyway.
+		if reconnectCode(err) != "" {
 			s.recordItemError(ctx, item.ID, err)
 		}
 		return err
@@ -415,16 +416,37 @@ func (s *Syncer) applyPage(ctx context.Context, itemID uuid.UUID, accountIDs map
 	return nil
 }
 
-// recordItemError marks an item as needing attention. ITEM_LOGIN_REQUIRED
-// means the user must re-authenticate through Link; everything else is
-// recorded but left active so a transient failure retries.
+// reconnectCodes are the Plaid error codes a user can only resolve by going
+// through Link in update mode.
+//
+//   - ITEM_LOGIN_REQUIRED: the institution invalidated the login.
+//   - NO_ACCOUNTS: the login still works but no account on the Item is
+//     shared any more — consent lapsed or was narrowed at the institution
+//     (Capital One does this when access is revoked from its connected-apps
+//     page, or a card is reissued). Update mode with account selection is
+//     Plaid's documented fix.
+var reconnectCodes = []string{"ITEM_LOGIN_REQUIRED", "NO_ACCOUNTS"}
+
+// reconnectCode returns the code in err that calls for reconnecting through
+// Link, or "" when err is not one. Matched on the message because wrapErr
+// formats Plaid failures as "…: plaid <type>/<code>: <message>".
+func reconnectCode(err error) string {
+	for _, code := range reconnectCodes {
+		if strings.Contains(err.Error(), code) {
+			return code
+		}
+	}
+	return ""
+}
+
+// recordItemError marks an item as needing attention. A reconnectCode means
+// the user must go back through Link, so the item becomes login_required —
+// the status the Accounts page offers Reconnect for. Anything else is
+// recorded as a generic 'error'.
 func (s *Syncer) recordItemError(ctx context.Context, itemID uuid.UUID, syncErr error) {
 	status, code := "error", syncErr.Error()
-	// wrapErr formats Plaid failures as "…: plaid <type>/<code>: <message>",
-	// so the code is matchable in the error string.
-	if strings.Contains(syncErr.Error(), "ITEM_LOGIN_REQUIRED") {
-		status = "login_required"
-		code = "ITEM_LOGIN_REQUIRED"
+	if c := reconnectCode(syncErr); c != "" {
+		status, code = "login_required", c
 	}
 
 	if err := s.Queries.SetItemStatus(ctx, dbgen.SetItemStatusParams{

@@ -71,6 +71,10 @@ func TestNewUpdateLinkTokenRequest(t *testing.T) {
 	if req.HasTransactions() {
 		t.Error("update mode must omit transactions/days_requested; the window is fixed at link time")
 	}
+	// NO_ACCOUNTS is only repairable if Link lets the user pick accounts again.
+	if update := req.GetUpdate(); !update.GetAccountSelectionEnabled() {
+		t.Error("update mode must enable account selection so NO_ACCOUNTS items can re-share accounts")
+	}
 
 	// The shared setup still applies.
 	if got := req.GetUser().ClientUserId; got != "user-1" {
